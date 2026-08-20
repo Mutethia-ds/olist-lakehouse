@@ -1,0 +1,18 @@
+resources:
+  jobs:
+    olist_lakehouse_smoke_test:
+      name: "[${bundle.target}] Olist Lakehouse Smoke Test"
+
+      tasks:
+        - task_key: smoke_test
+
+          spark_python_task:
+            python_file: ../src/smoke_test/smoke_test.py
+
+          environment_key: default
+
+      environments:
+        - environment_key: default
+          spec:
+            client: "2"
+            dependencies: []
