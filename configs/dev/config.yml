@@ -1,0 +1,9 @@
+environment: dev
+
+catalog: workspace
+schema: olist_lakeflow_dev
+
+pipeline_mode: triggered
+
+enable_ml: true
+enable_monitoring: true
