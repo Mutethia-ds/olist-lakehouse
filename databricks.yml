@@ -4,6 +4,12 @@ bundle:
 include:
   - resources/*.yml
 
+variables:
+  catalog:
+    default: workspace
+  schema:
+    default: olist_lakeflow_dev
+
 targets:
   dev:
     mode: development

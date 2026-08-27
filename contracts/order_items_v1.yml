@@ -1,0 +1,44 @@
+# Data contract: order_items
+# Version 1 — matches the Bronze schema produced by notebooks/02_bronze_ingestion.py
+
+table: order_items
+version: 1
+source_file: olist_order_items_dataset.csv
+
+columns:
+  - name: order_id
+    type: string
+    nullable: false
+
+  - name: order_item_id
+    type: int
+    nullable: false
+
+  - name: product_id
+    type: string
+    nullable: false
+
+  - name: seller_id
+    type: string
+    nullable: false
+
+  - name: price
+    type: double
+    nullable: false
+
+  - name: freight_value
+    type: double
+    nullable: false
+
+composite_unique_key:
+  - order_id
+  - order_item_id
+
+business_rules:
+  - name: non_negative_price
+    description: Price cannot be negative.
+    expression: "price >= 0"
+
+  - name: non_negative_freight
+    description: Freight value cannot be negative.
+    expression: "freight_value >= 0"

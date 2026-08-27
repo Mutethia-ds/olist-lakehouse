@@ -1,0 +1,68 @@
+# Data contract: orders
+# Version 1 — matches the Bronze schema produced by notebooks/02_bronze_ingestion.py
+#
+# A "breaking" change (a column's type narrows, a column disappears, or a new NOT NULL column
+# appears with no default) should produce a new versioned file (orders_v2.yml) rather than an
+# edit to this one — that's what lets notebooks/11_data_contracts_and_quarantine.py tell a
+# compatible change from a breaking one: it diffs the incoming schema against the *latest*
+# contract version, not against a mutable "current" definition.
+
+table: orders
+version: 1
+source_file: olist_orders_dataset.csv
+
+columns:
+  - name: order_id
+    type: string
+    nullable: false
+    unique: true
+
+  - name: customer_id
+    type: string
+    nullable: false
+
+  - name: order_status
+    type: string
+    nullable: false
+    allowed_values:
+      - created
+      - approved
+      - processing
+      - invoiced
+      - shipped
+      - delivered
+      - unavailable
+      - canceled
+
+  - name: order_purchase_timestamp
+    type: timestamp
+    nullable: false
+
+  - name: order_approved_at
+    type: timestamp
+    nullable: true
+
+  - name: order_delivered_carrier_date
+    type: timestamp
+    nullable: true
+
+  - name: order_delivered_customer_date
+    type: timestamp
+    nullable: true
+
+  - name: order_estimated_delivery_date
+    type: timestamp
+    nullable: true
+
+business_rules:
+  - name: approved_after_purchase
+    description: An order cannot be approved before it was purchased.
+    expression: "order_approved_at IS NULL OR order_approved_at >= order_purchase_timestamp"
+
+  - name: carrier_after_approved
+    description: An order cannot reach the carrier before it was approved.
+    expression: "order_delivered_carrier_date IS NULL OR order_approved_at IS NULL OR order_delivered_carrier_date >= order_approved_at"
+
+  - name: delivered_after_carrier
+    description: An order cannot be delivered to the customer before it reached the carrier.
+    expression: "order_delivered_customer_date IS NULL OR order_delivered_carrier_date IS NULL OR order_delivered_customer_date >= order_delivered_carrier_date"

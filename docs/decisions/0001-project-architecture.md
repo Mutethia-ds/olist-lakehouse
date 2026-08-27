@@ -1,79 +1,49 @@
-# ADR-0001: Project Architecture
+# ADR 0001: Medallion Architecture on a Single Unity Catalog Catalog
 
-## Status
-
-Accepted
+**Status:** Accepted
+**Date:** 2026
 
 ## Context
 
-The project is intended to demonstrate an end-to-end production-minded
-data platform rather than an isolated data engineering or machine learning
-exercise.
-
-The platform must support:
-
-- Historical batch processing
-- Incremental ingestion
-- CDC
-- SCD Type 1 and Type 2
-- Analytical workloads
-- Machine learning
-- MLOps
-- Testing
-- CI/CD
-- Governance
-- Observability
+The project needed a lakehouse layout for the Olist e-commerce dataset that supports raw
+ingestion, cleaning/validation, business-facing marts, and an ML feature/prediction layer,
+while staying simple enough to operate on Databricks Free/serverless-tier compute.
 
 ## Decision
 
-Use a Databricks lakehouse architecture built around:
+Adopt a classic **medallion architecture** — Bronze, Silver, Gold — implemented as **one Unity
+Catalog catalog (`workspace` in dev) with four schemas**:
 
-- Unity Catalog
-- Delta Lake
-- Lakeflow Declarative Pipelines
-- Auto Loader
-- AUTO CDC
-- SQL materialized views
-- MLflow
-- Git-based development
-- CI/CD
+```
+workspace.olist_lakehouse         (volume — landing zone for raw files)
+workspace.olist_lakeflow_bronze   (raw + ingestion metadata)
+workspace.olist_lakeflow_silver   (cleaned, conformed, validated + orders_enriched)
+workspace.olist_lakeflow_gold     (business marts + star schema)
+workspace.olist_lakeflow_ml       (feature tables, model registry, predictions)
+```
 
-The project will separate:
+rather than one catalog per layer, or one schema per source table family.
 
-1. Bronze
-2. Silver
-3. Gold
-4. ML feature engineering
-5. ML training
-6. ML inference
-7. Monitoring
+## Alternatives considered
+
+- **One catalog per layer** (`bronze_catalog`, `silver_catalog`, ...). Rejected for this
+  project's scale — it adds cross-catalog permission management overhead without a
+  corresponding benefit until the project needs catalog-level isolation (e.g. a hard compliance
+  boundary between raw and curated data), which it doesn't yet.
+- **One schema per layer, no medallion separation** (a single `olist` schema with all tables).
+  Rejected — it collapses the "what stage of trust is this table at" signal that a consumer
+  (human or Genie) relies on to know whether a table is safe to build a dashboard on.
+- **Separate schemas per source system** (mirroring OLTP table groupings). Rejected as premature
+  for a single-source dataset; worth revisiting if a second data source is added.
 
 ## Consequences
 
-### Positive
-
-- Clear separation of responsibilities
-- Reproducible transformations
-- Incremental processing
-- Governed data assets
-- Easier testing
-- Easier deployment
-- Supports future production migration
-
-### Negative
-
-- More infrastructure and code than a simple notebook project
-- Requires additional testing and configuration
-- More complex than a single Databricks notebook
-
-## Alternatives Considered
-
-### Notebook-only architecture
-
-Rejected because it does not adequately demonstrate
-production software engineering practices.
-
-### Traditional relational warehouse only
-
-Rejected because the project specifically aims to demonstrate
-modern lakehouse and streaming capabilities.
+- Environment separation (dev/test/prod) is achieved by parameterizing the **catalog name**
+  (`workspace`, `workspace_test`, `workspace_prod`) rather than the schema names — every
+  notebook takes `catalog` as a job parameter (see `resources/pipeline.yml`) instead of
+  hard-coding it, and the four schema names stay identical across environments.
+- The `olist_lakeflow_ml` schema exists as a peer to Gold, not nested inside it — model
+  artifacts and predictions are a distinct concern from business marts, even though both are
+  "curated, business-facing" output.
+- A future real CDC source (see the CDC/SCD2 notes in the project README) plugs into the same
+  Silver schema without requiring a new schema of its own.

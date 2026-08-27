@@ -1,0 +1,260 @@
+resources:
+  jobs:
+    olist_lakeflow_pipeline:
+      name: "[${bundle.target}] Olist Lakeflow Pipeline"
+
+      parameters:
+        - name: catalog
+          default: ${var.catalog}
+
+      environments:
+        - environment_key: default
+          spec:
+            client: "2"
+            dependencies: []
+
+      tasks:
+
+        # ============================================================
+        # CORE MEDALLION PIPELINE
+        # ============================================================
+
+        - task_key: bronze_ingestion
+          environment_key: default
+          notebook_task:
+            notebook_path: ../notebooks/02_bronze_ingestion.py
+            base_parameters:
+              catalog: "{{job.parameters.catalog}}"
+
+        - task_key: silver_transformation
+          depends_on:
+            - task_key: bronze_ingestion
+          environment_key: default
+          notebook_task:
+            notebook_path: ../notebooks/03_silver_transformation.py
+            base_parameters:
+              catalog: "{{job.parameters.catalog}}"
+
+        - task_key: gold_analytics
+          depends_on:
+            - task_key: silver_transformation
+          environment_key: default
+          notebook_task:
+            notebook_path: ../notebooks/04_gold_analytics.py
+            base_parameters:
+              catalog: "{{job.parameters.catalog}}"
+
+
+        # ============================================================
+        # CDC / SCD2 / STAR SCHEMA
+        # ============================================================
+
+        - task_key: cdc_and_scd2
+          depends_on:
+            - task_key: silver_transformation
+          environment_key: default
+          notebook_task:
+            notebook_path: ../notebooks/09_cdc_and_scd2.py
+            base_parameters:
+              catalog: "{{job.parameters.catalog}}"
+
+        - task_key: star_schema
+          depends_on:
+            - task_key: cdc_and_scd2
+            - task_key: gold_analytics
+          environment_key: default
+          notebook_task:
+            notebook_path: ../notebooks/10_star_schema.py
+            base_parameters:
+              catalog: "{{job.parameters.catalog}}"
+
+
+        # ============================================================
+        # DATA QUALITY / DATA CONTRACTS
+        # ============================================================
+
+        - task_key: data_contracts_and_quarantine
+          depends_on:
+            - task_key: bronze_ingestion
+          environment_key: default
+          notebook_task:
+            notebook_path: ../notebooks/11_data_contracts_and_quarantine.py
+            base_parameters:
+              catalog: "{{job.parameters.catalog}}"
+
+
+        # ============================================================
+        # MACHINE LEARNING PIPELINE
+        # ============================================================
+
+        - task_key: ml_feature_engineering
+          depends_on:
+            - task_key: silver_transformation
+          environment_key: default
+          notebook_task:
+            notebook_path: ../notebooks/05_ml_feature_engineering.py
+            base_parameters:
+              catalog: "{{job.parameters.catalog}}"
+
+        - task_key: ml_training_evaluation
+          depends_on:
+            - task_key: ml_feature_engineering
+          environment_key: default
+          notebook_task:
+            notebook_path: ../notebooks/06_ml_training_evaluation.py
+            base_parameters:
+              catalog: "{{job.parameters.catalog}}"
+
+        - task_key: ml_predictions
+          depends_on:
+            - task_key: ml_training_evaluation
+          environment_key: default
+          notebook_task:
+            notebook_path: ../notebooks/07_ml_predictions.py
+            base_parameters:
+              catalog: "{{job.parameters.catalog}}"
+
+
+        # ============================================================
+        # ML EXPLAINABILITY / FEATURE STORE / MONITORING
+        # ============================================================
+
+        - task_key: explainability_and_feature_store
+          depends_on:
+            - task_key: ml_training_evaluation
+          environment_key: default
+          notebook_task:
+            notebook_path: ../notebooks/12_explainability_and_feature_store.py
+            base_parameters:
+              catalog: "{{job.parameters.catalog}}"
+
+        - task_key: ml_monitoring_and_drift
+          depends_on:
+            - task_key: ml_predictions
+          environment_key: default
+          notebook_task:
+            notebook_path: ../notebooks/13_ml_monitoring_and_drift.py
+            base_parameters:
+              catalog: "{{job.parameters.catalog}}"
+
+
+        # ============================================================
+        # ADVANCED ANALYTICS
+        # ============================================================
+
+        - task_key: forecasting
+          depends_on:
+            - task_key: gold_analytics
+          environment_key: default
+          notebook_task:
+            notebook_path: ../notebooks/14_forecasting.py
+            base_parameters:
+              catalog: "{{job.parameters.catalog}}"
+
+        - task_key: causal_inference
+          depends_on:
+            - task_key: silver_transformation
+          environment_key: default
+          notebook_task:
+            notebook_path: ../notebooks/15_causal_inference.py
+            base_parameters:
+              catalog: "{{job.parameters.catalog}}"
+
+        - task_key: experimentation_ab_testing
+          depends_on:
+            - task_key: ml_predictions
+          environment_key: default
+          notebook_task:
+            notebook_path: ../notebooks/16_experimentation_ab_testing.py
+            base_parameters:
+              catalog: "{{job.parameters.catalog}}"
+
+        - task_key: nlp_review_analysis
+          depends_on:
+            - task_key: silver_transformation
+          environment_key: default
+          notebook_task:
+            notebook_path: ../notebooks/17_nlp_review_analysis.py
+            base_parameters:
+              catalog: "{{job.parameters.catalog}}"
+
+        - task_key: geospatial_analysis
+          depends_on:
+            - task_key: star_schema
+          environment_key: default
+          notebook_task:
+            notebook_path: ../notebooks/18_geospatial_analysis.py
+            base_parameters:
+              catalog: "{{job.parameters.catalog}}"
+
+        - task_key: customer_segmentation
+          depends_on:
+            - task_key: gold_analytics
+          environment_key: default
+          notebook_task:
+            notebook_path: ../notebooks/19_customer_segmentation.py
+            base_parameters:
+              catalog: "{{job.parameters.catalog}}"
+
+
+        # ============================================================
+        # PLATFORM / PERFORMANCE
+        # ============================================================
+
+        - task_key: performance_and_backfill
+          depends_on:
+            - task_key: star_schema
+          environment_key: default
+          notebook_task:
+            notebook_path: ../notebooks/20_performance_and_backfill.py
+            base_parameters:
+              catalog: "{{job.parameters.catalog}}"
+
+
+        # ============================================================
+        # VALIDATION / BUSINESS QUERIES
+        # ============================================================
+
+        - task_key: validation_and_business_queries
+          depends_on:
+            - task_key: gold_analytics
+            - task_key: ml_predictions
+            - task_key: data_contracts_and_quarantine
+          environment_key: default
+          notebook_task:
+            notebook_path: ../notebooks/08_validation_and_business_queries.py
+            base_parameters:
+              catalog: "{{job.parameters.catalog}}"
+
+
+        # ============================================================
+        # FINAL OBSERVABILITY
+        # ============================================================
+
+        - task_key: pipeline_observability
+          depends_on:
+            - task_key: validation_and_business_queries
+            - task_key: forecasting
+            - task_key: causal_inference
+            - task_key: experimentation_ab_testing
+            - task_key: nlp_review_analysis
+            - task_key: geospatial_analysis
+            - task_key: customer_segmentation
+            - task_key: performance_and_backfill
+            - task_key: explainability_and_feature_store
+            - task_key: ml_monitoring_and_drift
+          environment_key: default
+          notebook_task:
+            notebook_path: ../notebooks/21_pipeline_observability.py
+            base_parameters:
+              catalog: "{{job.parameters.catalog}}"
+
+
+      # ============================================================
+      # SCHEDULE
+      # ============================================================
+
+      schedule:
+        quartz_cron_expression: "0 0 6 * * ?"
+        timezone_id: "UTC"
+        pause_status: PAUSED

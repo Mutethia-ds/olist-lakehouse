@@ -1,0 +1,41 @@
+# Data contract: order_reviews
+# Version 1 — matches the Bronze schema produced by notebooks/02_bronze_ingestion.py
+
+table: order_reviews
+version: 1
+source_file: olist_order_reviews_dataset.csv
+
+columns:
+  - name: review_id
+    type: string
+    nullable: false
+
+  - name: order_id
+    type: string
+    nullable: false
+
+  - name: review_score
+    type: int
+    nullable: true
+    min_value: 1
+    max_value: 5
+
+  - name: review_creation_date
+    type: timestamp
+    nullable: true
+
+  - name: review_answer_timestamp
+    type: timestamp
+    nullable: true
+
+business_rules:
+  - name: answered_after_created
+    description: A review cannot be answered before it was created.
+    expression: "review_answer_timestamp IS NULL OR review_creation_date IS NULL OR review_answer_timestamp >= review_creation_date"
+
+  - name: order_must_exist
+    description: A review must reference an order that actually exists (checked as a referential-integrity rule, not a column rule, since it requires the orders table).
+    type: referential
+    references_table: orders
+    references_column: order_id
+    local_column: order_id

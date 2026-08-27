@@ -1,0 +1,9 @@
+resources:
+  jobs:
+    olist_lakehouse_acquisition:
+      name: "[${bundle.target}] Olist Lakehouse - Data Acquisition"
+
+      tasks:
+        - task_key: acquire_olist
+          notebook_task:
+            notebook_path: ../notebooks/01_acquire_olist.py
